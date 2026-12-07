@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: holler
+      POSTGRES_PASSWORD: holler
+      POSTGRES_DB: holler
+    ports:
+      - "${HOLLER_DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U holler"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - holler-db:/var/lib/postgresql/data
+
+volumes:
+  holler-db:
