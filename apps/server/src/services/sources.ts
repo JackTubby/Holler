@@ -32,6 +32,21 @@ export function createSourceService(db: Db) {
       return { source, token };
     },
 
+    /**
+     * The source called `name`, created if missing. Its token is never shown, so
+     * it suits Holler's own reminders (e.g. `holler test`) rather than an app.
+     */
+    async ensure(name: string): Promise<SourceRow> {
+      const existing = await db.query.sources.findFirst({ where: eq(sources.name, name) });
+      if (existing) return existing;
+      const { hash, prefix } = generateToken();
+      await db
+        .insert(sources)
+        .values({ name, tokenHash: hash, tokenPrefix: prefix })
+        .onConflictDoNothing({ target: sources.name });
+      return byName(name);
+    },
+
     list(): Promise<SourceRow[]> {
       return db.query.sources.findMany({ orderBy: asc(sources.name) });
     },

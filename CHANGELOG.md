@@ -14,6 +14,7 @@ All notable changes to the Holler server are recorded here. The format follows
 - Telegram channel with Done, Snooze 1d and Open buttons, by long polling or webhook.
 - Signed webhook channel (HMAC-SHA256) for anything else.
 - Web dashboard with password sessions, filters, actions and failed-send retry.
+- `holler test [--in 2m]`: sends a real test reminder on every channel and reports what happened.
 - Admin CLI: `migrate`, `source:create|list|rotate|revoke`, `telegram:chat-id`, `telegram:set-webhook`.
 - Docker image (`ghcr.io/jacktubby/holler`, amd64 and arm64) and a `docker compose` setup for self-hosting.
 - Serverless entry point (`apps/server/src/serverless.ts`), with a Node bundle checked in CI.

@@ -42,7 +42,7 @@ curl -X POST http://localhost:3000/v1/reminders \
         "notifyAt": ["2026-12-12T09:00:00Z", "2026-12-15T08:00:00Z"] }'
 ```
 
-Then open http://localhost:3000/dashboard. To connect Telegram, follow the [Docker guide](docs/deploy/docker.md#3-connect-telegram).
+Check every channel works end to end with `docker compose exec holler bun run holler test`, then open http://localhost:3000/dashboard. To connect Telegram, follow the [Docker guide](docs/deploy/docker.md#3-connect-telegram).
 
 ## From your code
 
@@ -148,7 +148,7 @@ The image is `ghcr.io/jacktubby/holler` (amd64, arm64). All settings are environ
 
 Authenticate with `Authorization: Bearer <token>`, one token per app. Tokens are stored as SHA-256 hashes and can be rotated or revoked with the CLI. Every error is `{ "error": { "code", "message", "details"? } }`. The interactive reference is served at **`/docs`**, generated from the same schemas that validate requests (`/openapi.json`).
 
-Admin CLI: `bun run holler migrate | source:create <name> | source:list | source:rotate <name> | source:revoke <name> | telegram:chat-id | telegram:set-webhook`.
+Admin CLI: `bun run holler test [--in 2m] | migrate | source:create <name> | source:list | source:rotate <name> | source:revoke <name> | telegram:chat-id | telegram:set-webhook`.
 
 ## Development
 

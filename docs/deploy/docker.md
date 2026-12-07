@@ -42,8 +42,11 @@ Change the database password in `docker-compose.yml` if the Postgres port is rea
 ```sh
 docker compose up -d
 docker compose logs -f holler   # "holler listening on :3000 (… channels telegram)"
+docker compose exec holler bun run holler test       # a real test reminder on every channel
 docker compose exec holler bun run holler source:create finance   # prints the app's token
 ```
+
+`holler test` reports each channel as delivered or shows the exact error, such as `chat not found`. The test reminder's buttons work like any other reminder's. Add `--in 2m` to check that scheduled sends arrive on time.
 
 Migrations run on startup. The image is `ghcr.io/jacktubby/holler` (amd64 and arm64). To run your own build or a fork's image instead, set `HOLLER_IMAGE` in `.env`, or run `docker compose up -d --build` to build from this checkout.
 

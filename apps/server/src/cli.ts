@@ -1,14 +1,18 @@
 /**
  * Holler admin CLI. Usage: `bun run holler <command>`.
  */
+import { buildChannels } from "./channels/registry";
 import { TelegramApi, TelegramApiError } from "./channels/telegram/api";
+import { parseDuration, testSend } from "./commands/test-send";
 import { loadConfig } from "./config";
 import { createDb, runMigrations } from "./db/client";
+import { formatDate } from "./domain/time";
 import { TELEGRAM_WEBHOOK_PATH } from "./routes/telegram";
 import { createSourceService, SourceError } from "./services/sources";
 
 const USAGE = `usage: holler <command>
 
+  test [--in 2m]         send yourself a test reminder on every channel and report the result
   migrate                apply database migrations
   source:create <name>   add an app that can push reminders; prints its token once
   source:list            list sources
@@ -81,6 +85,50 @@ async function main(argv: string[]): Promise<number> {
 
   try {
     switch (command) {
+      case "test": {
+        const flag = argv.indexOf("--in");
+        const inMs = flag === -1 ? 0 : parseDuration(argv[flag + 1] ?? "");
+        if (inMs === null) {
+          console.error("error: --in takes a duration like 30s, 2m or 1h");
+          return 1;
+        }
+        const { channels } = buildChannels(config);
+        if (channels.length === 0) {
+          console.error("error: no channels configured; set TELEGRAM_* or WEBHOOK_* in .env");
+          return 1;
+        }
+        const names = channels.map((c) => c.name).join(", ");
+        const base = config.baseUrl ?? `http://localhost:${config.port}`;
+        const result = await testSend({
+          db,
+          channels,
+          timeZone: config.timeZone,
+          locale: config.locale,
+          baseUrl: config.baseUrl,
+          inMs,
+          onCreated: ({ reminderId, sendAt }) => {
+            const at = formatDate(sendAt, { timeZone: config.timeZone, locale: config.locale });
+            const when = inMs > 0 ? `for ${at}` : "now";
+            console.log(`Sending a test reminder ${when} via ${names}…`);
+            console.log(`  ${base}/dashboard/reminders/${reminderId}`);
+          },
+        });
+        for (const o of result.outcomes) {
+          if (o.status === "sent") console.log(`  ✓ ${o.channel}: delivered`);
+          else if (o.status === "pending") console.log(`  … ${o.channel}: not sent yet`);
+          else
+            console.log(
+              `  ✗ ${o.channel}: ${o.status === "retrying" ? "failed, will retry" : "failed"}: ${o.error}`,
+            );
+        }
+        const ok = result.outcomes.every((o) => o.status === "sent");
+        if (ok && config.telegram && config.telegram.updates !== "none") {
+          console.log(
+            "Tap Done or Snooze in Telegram; buttons respond while the server is running.",
+          );
+        }
+        return ok ? 0 : 1;
+      }
       case "migrate":
         await runMigrations(db);
         console.log("migrations applied");
