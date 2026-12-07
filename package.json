@@ -12,7 +12,8 @@
     "typecheck": "bun --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "db:up": "docker compose up -d db"
+    "db:up": "docker compose up -d db",
+    "holler": "bun --filter @holler/server --silent cli"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

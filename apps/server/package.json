@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "bun --watch src/main.ts",
     "start": "bun src/main.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun src/cli.ts migrate",
+    "cli": "bun src/cli.ts"
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.11"
