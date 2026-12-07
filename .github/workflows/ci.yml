@@ -25,9 +25,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck
       - run: bun test
-      - run: bun --filter holler-sdk build
-      - run: bun --filter holler-sdk test:dist
+
+      - name: SDK builds and loads in Node
+        run: |
+          bun --filter holler-sdk build
+          bun --filter holler-sdk test:dist
+
+      - name: Server bundle runs in Node
+        env:
+          HOLLER_SCHEDULER: external
+          TICK_SECRET: ci-tick-secret-0123456789
+        run: |
+          bun run holler migrate
+          bun --filter @holler/server build:node
+          bun --filter @holler/server test:node
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Image builds
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

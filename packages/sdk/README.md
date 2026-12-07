@@ -1,6 +1,6 @@
 # holler-sdk
 
-TypeScript client for Holler, a self-hosted service your apps push reminders to. Holler decides when and how you hear about them (Telegram, webhook, dashboard).
+TypeScript client for [Holler](https://github.com/JackTubby/Holler), a self-hosted service your apps push reminders to. Holler decides when and how you hear about them (Telegram, webhook, dashboard).
 
 - No dependencies. Runs on Node 18+, Bun, Deno and edge runtimes.
 - Every call is idempotent and retried on network errors, 429 and 5xx.

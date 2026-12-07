@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+.git
+.github
+.changeset
+.env
+.env.*
+!.env.example
+docs
+examples/**/*.ts
+*.md
+**/test

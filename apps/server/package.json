@@ -9,7 +9,9 @@
     "typecheck": "tsc -p .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/cli.ts migrate",
-    "cli": "bun src/cli.ts"
+    "cli": "bun src/cli.ts",
+    "build:node": "bun build src/serverless.ts --target node --format esm --outfile dist/serverless.mjs",
+    "test:node": "node test/node-smoke.mjs"
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.11",

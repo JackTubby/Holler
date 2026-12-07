@@ -11,6 +11,13 @@
     "sdk"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/JackTubby/Holler/tree/main/packages/sdk#readme",
+  "bugs": "https://github.com/JackTubby/Holler/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JackTubby/Holler.git",
+    "directory": "packages/sdk"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -21,7 +28,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "README.md"
   ],
   "engines": {
     "node": ">=18"

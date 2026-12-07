@@ -1,7 +1,7 @@
 /**
  * Holler admin CLI. Usage: `bun run holler <command>`.
  */
-import { TelegramApi } from "./channels/telegram/api";
+import { TelegramApi, TelegramApiError } from "./channels/telegram/api";
 import { loadConfig } from "./config";
 import { createDb, runMigrations } from "./db/client";
 import { TELEGRAM_WEBHOOK_PATH } from "./routes/telegram";
@@ -56,7 +56,16 @@ async function main(argv: string[]): Promise<number> {
     return command ? 0 : 1;
   }
 
-  if (command.startsWith("telegram:")) return telegramCommand(command);
+  if (command.startsWith("telegram:")) {
+    try {
+      return await telegramCommand(command);
+    } catch (err) {
+      if (!(err instanceof TelegramApiError)) throw err;
+      const hint = err.code === 401 || err.code === 404 ? " (is TELEGRAM_BOT_TOKEN right?)" : "";
+      console.error(`error: ${err.message}${hint}`);
+      return 1;
+    }
+  }
 
   const config = loadConfig();
   const { db, close } = createDb({

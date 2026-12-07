@@ -1,8 +1,8 @@
-import { createApp } from "./app";
-import { buildChannels } from "./channels/registry";
+/** Long-running server: HTTP, plus the scheduler loop and Telegram polling when enabled. */
+import { BATCH_SIZE, bootstrap } from "./bootstrap";
 import { startPolling } from "./channels/telegram/updates";
 import { ConfigError, loadConfig } from "./config";
-import { createDb, runMigrations } from "./db/client";
+import { runMigrations } from "./db/client";
 import { startScheduler } from "./delivery/scheduler";
 
 function boot() {
@@ -18,30 +18,12 @@ function boot() {
 }
 
 const config = boot();
-const { db, close } = createDb({ url: config.databaseUrl, prepare: config.databasePrepare });
+const { app, tick, telegramUpdates, telegramApi, channels, db, close } = bootstrap(config);
 if (config.autoMigrate) await runMigrations(db);
 
-const { channels, telegramApi } = buildChannels(config);
 if (channels.length === 0) {
   console.warn("no delivery channels configured: reminders are stored but nothing is sent");
 }
-
-const BATCH_SIZE = 20;
-const { app, tick, telegramUpdates } = createApp({
-  config,
-  db,
-  channels,
-  batchSize: BATCH_SIZE,
-  telegram:
-    config.telegram && telegramApi
-      ? {
-          api: telegramApi,
-          chatId: config.telegram.chatId,
-          webhookSecret:
-            config.telegram.updates === "webhook" ? config.telegram.webhookSecret : null,
-        }
-      : null,
-});
 
 const polling =
   config.telegram?.updates === "polling" && telegramApi && telegramUpdates

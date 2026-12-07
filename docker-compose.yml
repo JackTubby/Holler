@@ -1,4 +1,22 @@
+# `docker compose up -d` runs Holler and Postgres. Settings come from .env
+# (copy .env.example). For development, `docker compose up -d db` starts only
+# the database and `bun run dev` runs the server from source.
 services:
+  holler:
+    image: ghcr.io/jacktubby/holler:latest
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://holler:holler@db:5432/holler
+    ports:
+      - "${HOLLER_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   db:
     image: postgres:16-alpine
     environment:
@@ -14,6 +32,7 @@ services:
       retries: 20
     volumes:
       - holler-db:/var/lib/postgresql/data
+    restart: unless-stopped
 
 volumes:
   holler-db:
