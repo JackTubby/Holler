@@ -45,7 +45,7 @@ docker compose logs -f holler   # "holler listening on :3000 (… channels teleg
 docker compose exec holler bun run holler source:create finance   # prints the app's token
 ```
 
-Migrations run on startup. The image is `ghcr.io/jacktubby/holler` (amd64 and arm64).
+Migrations run on startup. The image is `ghcr.io/jacktubby/holler` (amd64 and arm64). To run your own build or a fork's image instead, set `HOLLER_IMAGE` in `.env`, or run `docker compose up -d --build` to build from this checkout.
 
 ## 5. Expose the dashboard (optional)
 

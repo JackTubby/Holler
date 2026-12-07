@@ -3,7 +3,8 @@
 # the database and `bun run dev` runs the server from source.
 services:
   holler:
-    image: ghcr.io/jacktubby/holler:latest
+    # Override with HOLLER_IMAGE to use your own build or registry (e.g. a fork).
+    image: ${HOLLER_IMAGE:-ghcr.io/jacktubby/holler:latest}
     build: .
     env_file:
       - path: .env
