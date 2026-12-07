@@ -48,31 +48,65 @@ export type ClosedBy = z.infer<typeof closedBy>;
 export type Priority = z.infer<typeof priority>;
 
 /** A reminder as returned by the API. Dates are ISO strings in UTC. */
-export interface Reminder {
-  id: string;
-  source: string;
-  key: string;
-  title: string;
-  body: string | null;
-  link: string | null;
-  priority: Priority;
-  dueAt: string | null;
-  dueAllDay: boolean;
-  status: ReminderStatus;
-  closedBy: ClosedBy | null;
-  snoozeUntil: string | null;
-  metadata: Record<string, unknown>;
-  createdAt: string;
-  updatedAt: string;
-}
+export const reminder = z.object({
+  id: z.uuid(),
+  source: z.string(),
+  key: z.string(),
+  title: z.string(),
+  body: z.string().nullable(),
+  link: z.string().nullable(),
+  priority,
+  dueAt: z.string().nullable(),
+  /** True when `dueAt` was given as a date: it's local midnight and only the date matters. */
+  dueAllDay: z.boolean(),
+  status: reminderStatus,
+  closedBy: closedBy.nullable(),
+  snoozeUntil: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
 
-export interface UpsertReminderResult {
-  reminder: Reminder;
-  created: boolean;
-  changed: boolean;
-}
+export const upsertReminderResult = z.object({
+  reminder,
+  created: z.boolean(),
+  /** False when the request matched what was already stored. */
+  changed: z.boolean(),
+});
 
-export interface ListRemindersResult {
-  reminders: Reminder[];
-  nextCursor: string | null;
-}
+export const resolveReminderResult = z.object({
+  /** False when no reminder has this key. Resolving is still a success. */
+  resolved: z.boolean(),
+  reminder: reminder.nullable(),
+});
+
+export const reminderResult = z.object({ reminder });
+
+export const listRemindersResult = z.object({
+  reminders: z.array(reminder),
+  nextCursor: z.string().nullable(),
+});
+
+export const errorCode = z.enum([
+  "unauthorized",
+  "invalid_request",
+  "not_found",
+  "reminder_closed",
+  "snooze_in_past",
+  "internal",
+]);
+
+export const apiError = z.object({
+  error: z.object({
+    code: errorCode,
+    message: z.string(),
+    details: z.unknown().optional(),
+  }),
+});
+
+export type Reminder = z.infer<typeof reminder>;
+export type UpsertReminderResult = z.infer<typeof upsertReminderResult>;
+export type ResolveReminderResult = z.infer<typeof resolveReminderResult>;
+export type ListRemindersResult = z.infer<typeof listRemindersResult>;
+export type ApiErrorCode = z.infer<typeof errorCode>;
+export type ApiError = z.infer<typeof apiError>;
