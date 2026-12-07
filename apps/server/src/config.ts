@@ -26,11 +26,72 @@ const envSchema = z
     HOLLER_SCHEDULER: z.enum(["internal", "external"]).default("internal"),
     HOLLER_TICK_INTERVAL_MS: z.coerce.number().int().min(1000).default(15_000),
     TICK_SECRET: z.string().min(16).optional(),
+    /** BCP 47 locale for dates in messages, e.g. en-GB, en-US, de-DE. */
+    HOLLER_LOCALE: z
+      .string()
+      .default("en-GB")
+      .refine(isValidLocale, "HOLLER_LOCALE must be a BCP 47 locale, e.g. en-GB"),
+
+    /** Telegram channel: enabled when both are set. */
+    TELEGRAM_BOT_TOKEN: z.string().optional(),
+    TELEGRAM_CHAT_ID: z
+      .string()
+      .regex(/^-?\d+$/, "must be a numeric chat id")
+      .optional(),
+    /**
+     * How button presses reach Holler. `polling` needs no public URL (good behind
+     * NAT); `webhook` suits serverless hosts; `none` sends without buttons working.
+     */
+    TELEGRAM_UPDATES: z.enum(["polling", "webhook", "none"]).default("polling"),
+    TELEGRAM_WEBHOOK_SECRET: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{16,256}$/, "16-256 chars of A-Z a-z 0-9 _ -")
+      .optional(),
+
+    /** Generic webhook channel: enabled when WEBHOOK_URL is set. */
+    WEBHOOK_URL: z.url({ protocol: /^https?$/ }).optional(),
+    WEBHOOK_SECRET: z.string().min(16).optional(),
   })
-  .refine((env) => env.HOLLER_SCHEDULER !== "external" || env.TICK_SECRET, {
-    message: "TICK_SECRET (16+ chars) is required when HOLLER_SCHEDULER=external",
-    path: ["TICK_SECRET"],
+  .superRefine((env, ctx) => {
+    const need = (when: boolean, path: string, message: string) => {
+      if (when) ctx.addIssue({ code: "custom", path: [path], message });
+    };
+    need(
+      env.HOLLER_SCHEDULER === "external" && !env.TICK_SECRET,
+      "TICK_SECRET",
+      "TICK_SECRET (16+ chars) is required when HOLLER_SCHEDULER=external",
+    );
+    need(
+      Boolean(env.TELEGRAM_BOT_TOKEN) !== Boolean(env.TELEGRAM_CHAT_ID),
+      "TELEGRAM_CHAT_ID",
+      "set both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to enable Telegram",
+    );
+    need(
+      Boolean(env.TELEGRAM_BOT_TOKEN) &&
+        env.TELEGRAM_UPDATES === "webhook" &&
+        !env.TELEGRAM_WEBHOOK_SECRET,
+      "TELEGRAM_WEBHOOK_SECRET",
+      "TELEGRAM_WEBHOOK_SECRET is required when TELEGRAM_UPDATES=webhook",
+    );
+    need(
+      Boolean(env.TELEGRAM_BOT_TOKEN) && env.TELEGRAM_UPDATES === "webhook" && !env.HOLLER_BASE_URL,
+      "HOLLER_BASE_URL",
+      "HOLLER_BASE_URL is required when TELEGRAM_UPDATES=webhook",
+    );
+    need(
+      Boolean(env.WEBHOOK_URL) && !env.WEBHOOK_SECRET,
+      "WEBHOOK_SECRET",
+      "WEBHOOK_SECRET (16+ chars) is required with WEBHOOK_URL, to sign requests",
+    );
   });
+
+function isValidLocale(locale: string): boolean {
+  try {
+    return Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0;
+  } catch {
+    return false;
+  }
+}
 
 export interface Config {
   databaseUrl: string;
@@ -42,6 +103,14 @@ export interface Config {
   scheduler: "internal" | "external";
   tickIntervalMs: number;
   tickSecret: string | null;
+  locale: string;
+  telegram: {
+    botToken: string;
+    chatId: string;
+    updates: "polling" | "webhook" | "none";
+    webhookSecret: string | null;
+  } | null;
+  webhook: { url: string; secret: string } | null;
 }
 
 export class ConfigError extends Error {
@@ -49,7 +118,9 @@ export class ConfigError extends Error {
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const parsed = envSchema.safeParse(env);
+  // An empty value (`FOO=` in a .env file) means unset.
+  const cleaned = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ""));
+  const parsed = envSchema.safeParse(cleaned);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join(".") || "env"}: ${i.message}`);
     throw new ConfigError(`Invalid configuration:\n${lines.join("\n")}`);
@@ -65,5 +136,17 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     scheduler: e.HOLLER_SCHEDULER,
     tickIntervalMs: e.HOLLER_TICK_INTERVAL_MS,
     tickSecret: e.TICK_SECRET ?? null,
+    locale: e.HOLLER_LOCALE,
+    telegram:
+      e.TELEGRAM_BOT_TOKEN && e.TELEGRAM_CHAT_ID
+        ? {
+            botToken: e.TELEGRAM_BOT_TOKEN,
+            chatId: e.TELEGRAM_CHAT_ID,
+            updates: e.TELEGRAM_UPDATES,
+            webhookSecret: e.TELEGRAM_WEBHOOK_SECRET ?? null,
+          }
+        : null,
+    webhook:
+      e.WEBHOOK_URL && e.WEBHOOK_SECRET ? { url: e.WEBHOOK_URL, secret: e.WEBHOOK_SECRET } : null,
   };
 }

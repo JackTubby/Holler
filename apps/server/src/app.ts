@@ -1,6 +1,8 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
 import { HTTPException } from "hono/http-exception";
+import type { TelegramApi } from "./channels/telegram/api";
+import { createUpdateHandler } from "./channels/telegram/updates";
 import type { Channel } from "./channels/types";
 import type { Config } from "./config";
 import type { Db } from "./db/client";
@@ -8,18 +10,21 @@ import { runTick, type TickResult } from "./delivery/tick";
 import { type Clock, systemClock } from "./domain/time";
 import { apiError } from "./http/errors";
 import { internalRoutes } from "./routes/internal";
+import { telegramRoutes } from "./routes/telegram";
 import { v1Routes } from "./routes/v1";
 import { createReminderService } from "./services/reminders";
 import { createSourceService } from "./services/sources";
 
 export interface AppDeps {
-  config: Pick<Config, "timeZone"> & Partial<Pick<Config, "baseUrl" | "tickSecret">>;
+  config: Pick<Config, "timeZone"> & Partial<Pick<Config, "baseUrl" | "tickSecret" | "locale">>;
   db: Db;
   clock?: Clock;
   /** Enabled delivery channels. Every send goes out on each of them. */
   channels?: Channel[];
   /** Claim size per scheduler pass. */
   batchSize?: number;
+  /** Telegram button handling. `webhookSecret` mounts POST /telegram/webhook. */
+  telegram?: { api: TelegramApi; chatId: string; webhookSecret: string | null } | null;
   /** Structured event log; defaults to JSON lines on stdout. */
   log?: (event: string, fields: Record<string, unknown>) => void;
 }
@@ -36,6 +41,7 @@ export function createApp({
   channels = [],
   batchSize = 20,
   log,
+  telegram,
 }: AppDeps) {
   const sources = createSourceService(db);
   const reminders = createReminderService({
@@ -61,6 +67,21 @@ export function createApp({
 
   app.get("/healthz", (c) => c.json({ ok: true }));
   app.route("/", v1Routes({ reminders, sources }));
+
+  const telegramUpdates = telegram
+    ? createUpdateHandler({
+        api: telegram.api,
+        chatId: telegram.chatId,
+        reminders,
+        clock,
+        timeZone: config.timeZone,
+        locale: config.locale ?? "en-GB",
+        baseUrl: config.baseUrl ?? null,
+      })
+    : null;
+  if (telegram?.webhookSecret && telegramUpdates) {
+    app.route("/", telegramRoutes({ secret: telegram.webhookSecret, handle: telegramUpdates }));
+  }
   if (config.tickSecret) {
     app.route(
       "/",
@@ -102,5 +123,5 @@ export function createApp({
     return apiError(c, 500, "internal", "Internal server error");
   });
 
-  return { app, tick, services: { sources, reminders } };
+  return { app, tick, telegramUpdates, services: { sources, reminders } };
 }

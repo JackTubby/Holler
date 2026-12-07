@@ -1,7 +1,7 @@
 import type { ClosedBy, ParsedUpsertReminderInput, ReminderStatus } from "@holler/schema";
 import { and, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { notifications, type ReminderRow, reminders } from "../db/schema";
+import { notifications, type ReminderRow, reminders, sources } from "../db/schema";
 import { contentHash } from "../domain/content-hash";
 import {
   planClose,
@@ -218,6 +218,16 @@ export function createReminderService({ db, clock, timeZone, channels }: Reminde
         await applySchedule(tx, row.id, plan.schedule, now);
         return saved;
       });
+    },
+
+    /** A reminder with its source's name, for rendering. */
+    async view(id: string): Promise<{ reminder: ReminderRow; source: string } | null> {
+      const [row] = await db
+        .select({ reminder: reminders, source: sources.name })
+        .from(reminders)
+        .innerJoin(sources, eq(sources.id, reminders.sourceId))
+        .where(eq(reminders.id, id));
+      return row ?? null;
     },
 
     async get(loc: Locator) {
