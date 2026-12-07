@@ -1,32 +1,83 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
 import { HTTPException } from "hono/http-exception";
+import type { Channel } from "./channels/types";
 import type { Config } from "./config";
 import type { Db } from "./db/client";
+import { runTick, type TickResult } from "./delivery/tick";
 import { type Clock, systemClock } from "./domain/time";
 import { apiError } from "./http/errors";
+import { internalRoutes } from "./routes/internal";
 import { v1Routes } from "./routes/v1";
 import { createReminderService } from "./services/reminders";
 import { createSourceService } from "./services/sources";
 
 export interface AppDeps {
-  config: Pick<Config, "timeZone">;
+  config: Pick<Config, "timeZone"> & Partial<Pick<Config, "baseUrl" | "tickSecret">>;
   db: Db;
   clock?: Clock;
-  /** Names of enabled delivery channels. */
-  channels?: () => string[];
+  /** Enabled delivery channels. Every send goes out on each of them. */
+  channels?: Channel[];
+  /** Claim size per scheduler pass. */
+  batchSize?: number;
+  /** Structured event log; defaults to JSON lines on stdout. */
+  log?: (event: string, fields: Record<string, unknown>) => void;
 }
+
+/** Passes an HTTP-triggered tick may run before returning, so a backlog drains. */
+const MAX_PASSES_PER_REQUEST = 5;
 
 export const API_VERSION = "0.1.0";
 
-export function createApp({ config, db, clock = systemClock, channels = () => [] }: AppDeps) {
+export function createApp({
+  config,
+  db,
+  clock = systemClock,
+  channels = [],
+  batchSize = 20,
+  log,
+}: AppDeps) {
   const sources = createSourceService(db);
-  const reminders = createReminderService({ db, clock, timeZone: config.timeZone, channels });
+  const reminders = createReminderService({
+    db,
+    clock,
+    timeZone: config.timeZone,
+    channels: () => channels.map((c) => c.name),
+  });
+
+  /** One scheduler pass. */
+  const tick = () =>
+    runTick({
+      db,
+      clock,
+      channels,
+      timeZone: config.timeZone,
+      baseUrl: config.baseUrl ?? null,
+      batchSize,
+      log,
+    });
 
   const app = new OpenAPIHono();
 
   app.get("/healthz", (c) => c.json({ ok: true }));
   app.route("/", v1Routes({ reminders, sources }));
+  if (config.tickSecret) {
+    app.route(
+      "/",
+      internalRoutes({
+        tickSecret: config.tickSecret,
+        tick: async () => {
+          const total: TickResult = { claimed: 0, sent: 0, retrying: 0, failed: 0, cancelled: 0 };
+          for (let pass = 0; pass < MAX_PASSES_PER_REQUEST; pass++) {
+            const r = await tick();
+            for (const k of Object.keys(total) as (keyof TickResult)[]) total[k] += r[k];
+            if (r.claimed < batchSize) break;
+          }
+          return total;
+        },
+      }),
+    );
+  }
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
@@ -51,5 +102,5 @@ export function createApp({ config, db, clock = systemClock, channels = () => []
     return apiError(c, 500, "internal", "Internal server error");
   });
 
-  return { app, services: { sources, reminders } };
+  return { app, tick, services: { sources, reminders } };
 }

@@ -1,4 +1,5 @@
 import { createApp } from "../../src/app";
+import { FakeChannel } from "../../src/channels/fake";
 import type { TestDb } from "./db";
 
 /** A clock tests can move. */
@@ -15,13 +16,27 @@ export function testClock(start = "2026-12-10T12:00:00Z") {
   });
 }
 
-export function testApp(t: TestDb, opts: { timeZone?: string; channels?: string[] } = {}) {
+export interface TestAppOptions {
+  timeZone?: string;
+  channels?: FakeChannel[];
+  tickSecret?: string;
+  batchSize?: number;
+}
+
+export function testApp(t: TestDb, opts: TestAppOptions = {}) {
   const clock = testClock();
-  const { app, services } = createApp({
-    config: { timeZone: opts.timeZone ?? "Europe/London" },
+  const channels = opts.channels ?? [new FakeChannel()];
+  const { app, tick, services } = createApp({
+    config: {
+      timeZone: opts.timeZone ?? "Europe/London",
+      baseUrl: "https://holler.test",
+      tickSecret: opts.tickSecret ?? null,
+    },
     db: t.db,
     clock,
-    channels: () => opts.channels ?? ["test"],
+    channels,
+    batchSize: opts.batchSize,
+    log: () => {},
   });
 
   /** JSON request helper: `call("POST", "/v1/reminders", token, body)`. */
@@ -39,5 +54,5 @@ export function testApp(t: TestDb, opts: { timeZone?: string; channels?: string[
     return { status: res.status, json };
   }
 
-  return { app, services, clock, call };
+  return { app, tick, services, clock, call, channels, fake: channels[0] };
 }
