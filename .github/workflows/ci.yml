@@ -30,3 +30,4 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun --filter holler-sdk build
+      - run: bun --filter holler-sdk test:dist

@@ -2,6 +2,14 @@
   "name": "holler-sdk",
   "version": "0.0.0",
   "description": "TypeScript client for Holler, a self-hosted reminder and notification service",
+  "keywords": [
+    "reminders",
+    "notifications",
+    "telegram",
+    "webhook",
+    "self-hosted",
+    "sdk"
+  ],
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,10 +23,13 @@
   "files": [
     "dist"
   ],
-  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "rm -rf dist && bun build src/index.ts --outdir dist --target node --format esm && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test:dist": "node test/dist-smoke.mjs"
   },
   "devDependencies": {
     "@holler/schema": "workspace:*"

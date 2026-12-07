@@ -1,0 +1,12 @@
+{
+  "name": "@holler/example-finance-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun daily-job.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "holler-sdk": "workspace:*"
+  }
+}

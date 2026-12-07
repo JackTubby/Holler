@@ -3,7 +3,11 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
-    "types": ["bun"]
+    "types": ["bun"],
+    "paths": {
+      // Tests use the SDK's source, not its last build.
+      "holler-sdk": ["../../packages/sdk/src/index.ts"]
+    }
   },
   "include": ["src", "test"]
 }

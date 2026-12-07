@@ -12,7 +12,8 @@
     "cli": "bun src/cli.ts"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "^0.31.11",
+    "holler-sdk": "workspace:*"
   },
   "dependencies": {
     "@holler/schema": "workspace:*",

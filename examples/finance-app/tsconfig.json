@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["bun"],
+    "paths": { "holler-sdk": ["../../packages/sdk/src/index.ts"] }
+  },
+  "include": ["*.ts"]
+}
