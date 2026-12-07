@@ -51,10 +51,10 @@ export class InvalidCursorError extends Error {
   override name = "InvalidCursorError";
 }
 
-const encodeCursor = (r: ReminderRow) =>
+export const encodeCursor = (r: Pick<ReminderRow, "updatedAt" | "id">) =>
   Buffer.from(`${r.updatedAt.toISOString()}|${r.id}`).toString("base64url");
 
-function decodeCursor(cursor: string): { updatedAt: Date; id: string } {
+export function decodeCursor(cursor: string): { updatedAt: Date; id: string } {
   const [ts, id] = Buffer.from(cursor, "base64url").toString().split("|");
   const updatedAt = new Date(ts ?? "");
   if (!id || Number.isNaN(updatedAt.getTime())) throw new InvalidCursorError("invalid cursor");

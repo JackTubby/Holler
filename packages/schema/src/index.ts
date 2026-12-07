@@ -89,6 +89,7 @@ export const listRemindersResult = z.object({
 
 export const errorCode = z.enum([
   "unauthorized",
+  "forbidden",
   "invalid_request",
   "not_found",
   "reminder_closed",

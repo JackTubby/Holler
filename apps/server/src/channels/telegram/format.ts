@@ -1,4 +1,5 @@
 import type { Priority } from "@holler/schema";
+import { formatDate as sharedFormatDate } from "../../domain/time";
 import type { InlineButton } from "./api";
 
 export interface RenderInput {
@@ -26,13 +27,7 @@ export function escapeHtml(text: string): string {
 }
 
 export function formatDate(at: Date, allDay: boolean, timeZone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(allDay ? {} : { hour: "2-digit", minute: "2-digit" }),
-  }).format(at);
+  return sharedFormatDate(at, { timeZone, locale, withTime: !allDay });
 }
 
 /**

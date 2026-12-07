@@ -5,6 +5,8 @@ import type { TelegramApi } from "./channels/telegram/api";
 import { createUpdateHandler } from "./channels/telegram/updates";
 import type { Channel } from "./channels/types";
 import type { Config } from "./config";
+import { createDashboardQueries } from "./dashboard/queries";
+import { dashboardRoutes } from "./dashboard/routes";
 import type { Db } from "./db/client";
 import { runTick, type TickResult } from "./delivery/tick";
 import { type Clock, systemClock } from "./domain/time";
@@ -16,7 +18,8 @@ import { createReminderService } from "./services/reminders";
 import { createSourceService } from "./services/sources";
 
 export interface AppDeps {
-  config: Pick<Config, "timeZone"> & Partial<Pick<Config, "baseUrl" | "tickSecret" | "locale">>;
+  config: Pick<Config, "timeZone"> &
+    Partial<Pick<Config, "baseUrl" | "tickSecret" | "locale" | "dashboard">>;
   db: Db;
   clock?: Clock;
   /** Enabled delivery channels. Every send goes out on each of them. */
@@ -66,6 +69,25 @@ export function createApp({
   const app = new OpenAPIHono();
 
   app.get("/healthz", (c) => c.json({ ok: true }));
+  app.get("/", (c) =>
+    config.dashboard
+      ? c.redirect("/dashboard", 302)
+      : c.json({ name: "holler", docs: "/docs", openapi: "/openapi.json" }),
+  );
+  if (config.dashboard) {
+    app.route(
+      "/",
+      dashboardRoutes({
+        password: config.dashboard.password,
+        sessionSecret: config.dashboard.sessionSecret,
+        queries: createDashboardQueries(db),
+        reminders,
+        clock,
+        timeZone: config.timeZone,
+        locale: config.locale ?? "en-GB",
+      }),
+    );
+  }
   app.route("/", v1Routes({ reminders, sources }));
 
   const telegramUpdates = telegram
@@ -114,10 +136,12 @@ export function createApp({
   app.notFound((c) => apiError(c, 404, "not_found", "Not found"));
   app.onError((err, c) => {
     if (err instanceof HTTPException) {
-      // Malformed JSON bodies and the like.
-      return err.status >= 500
-        ? apiError(c, err.status, "internal", err.message)
-        : apiError(c, 400, "invalid_request", err.message || "Bad request");
+      // Malformed JSON, a blocked cross-site form post, and the like.
+      const status = err.status;
+      if (status >= 500) return apiError(c, status, "internal", err.message);
+      const code =
+        status === 401 ? "unauthorized" : status === 403 ? "forbidden" : "invalid_request";
+      return apiError(c, status, code, err.message || "Bad request");
     }
     console.error(err);
     return apiError(c, 500, "internal", "Internal server error");

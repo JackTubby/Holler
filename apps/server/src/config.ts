@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as z from "zod";
 import { isValidTimeZone } from "./domain/time";
 
@@ -47,6 +48,11 @@ const envSchema = z
       .string()
       .regex(/^[A-Za-z0-9_-]{16,256}$/, "16-256 chars of A-Z a-z 0-9 _ -")
       .optional(),
+
+    /** Web dashboard: enabled when a password is set. */
+    DASHBOARD_PASSWORD: z.string().min(12, "use at least 12 characters").optional(),
+    /** Key for signing session cookies. Defaults to one derived from the password. */
+    SESSION_SECRET: z.string().min(32).optional(),
 
     /** Generic webhook channel: enabled when WEBHOOK_URL is set. */
     WEBHOOK_URL: z.url({ protocol: /^https?$/ }).optional(),
@@ -111,6 +117,7 @@ export interface Config {
     webhookSecret: string | null;
   } | null;
   webhook: { url: string; secret: string } | null;
+  dashboard: { password: string; sessionSecret: string } | null;
 }
 
 export class ConfigError extends Error {
@@ -148,5 +155,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         : null,
     webhook:
       e.WEBHOOK_URL && e.WEBHOOK_SECRET ? { url: e.WEBHOOK_URL, secret: e.WEBHOOK_SECRET } : null,
+    dashboard: e.DASHBOARD_PASSWORD
+      ? {
+          password: e.DASHBOARD_PASSWORD,
+          // Derived by default, so changing the password also signs every session out.
+          sessionSecret:
+            e.SESSION_SECRET ??
+            createHash("sha256").update(`holler-session:${e.DASHBOARD_PASSWORD}`).digest("hex"),
+        }
+      : null,
   };
 }

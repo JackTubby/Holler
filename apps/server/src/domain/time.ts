@@ -30,7 +30,19 @@ export function zoneOffsetMs(instant: Date, timeZone: string): number {
 
 /** UTC instant of local midnight on `y-m-d` in `timeZone`, DST-correct. */
 export function zonedMidnight(year: number, month: number, day: number, timeZone: string): Date {
-  const naive = Date.UTC(year, month - 1, day);
+  return zonedDateTime(year, month, day, 0, 0, timeZone);
+}
+
+/** UTC instant of a local wall-clock time in `timeZone`. */
+export function zonedDateTime(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  timeZone: string,
+): Date {
+  const naive = Date.UTC(year, month - 1, day, hour, minute);
   let guess = naive - zoneOffsetMs(new Date(naive), timeZone);
   // Re-check once: the offset at the true instant can differ across a DST change.
   guess = naive - zoneOffsetMs(new Date(guess), timeZone);
@@ -49,6 +61,31 @@ export function parseDueAt(value: string, timeZone: string): ParsedDue {
     return { at: zonedMidnight(Number(m[1]), Number(m[2]), Number(m[3]), timeZone), allDay: true };
   }
   return { at: new Date(value), allDay: false };
+}
+
+const LOCAL_DATETIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+/** Parses an `<input type="datetime-local">` value as wall-clock time in `timeZone`. */
+export function parseLocalDateTime(value: string, timeZone: string): Date | null {
+  const m = LOCAL_DATETIME.exec(value);
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  return zonedDateTime(y, mo, d, h, mi, timeZone);
+}
+
+/** Formats a date for people, in their timezone and locale. */
+export function formatDate(
+  at: Date,
+  opts: { timeZone: string; locale: string; withTime?: boolean; withYear?: boolean },
+): string {
+  return new Intl.DateTimeFormat(opts.locale, {
+    timeZone: opts.timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(opts.withYear ? { year: "numeric" } : {}),
+    ...(opts.withTime === false ? {} : { hour: "2-digit", minute: "2-digit" }),
+  }).format(at);
 }
 
 export function isValidTimeZone(timeZone: string): boolean {
