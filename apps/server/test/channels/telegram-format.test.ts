@@ -49,7 +49,8 @@ describe("renderText", () => {
       }),
     );
     expect(text.startsWith("‼️ <b>")).toBe(true);
-    expect(text).toContain("📅 Due Wed 1 Jul at 09:30");
+    // The word joining date and time varies by ICU version ("at" on macOS, "," on Linux).
+    expect(text).toMatch(/📅 Due Wed 1 Jul(,| at) 09:30/);
   });
 
   test("respects the locale", () => {
@@ -60,7 +61,7 @@ describe("renderText", () => {
     expect(renderText(input(), { kind: "done" })).toEndWith("✅ <b>Done</b>");
     expect(
       renderText(input(), { kind: "snoozed", until: new Date("2026-12-11T12:00:00Z") }),
-    ).toEndWith("💤 Snoozed until Fri 11 Dec at 12:00");
+    ).toMatch(/💤 Snoozed until Fri 11 Dec(,| at) 12:00$/);
   });
 
   test("clips a long body without breaking an entity", () => {
