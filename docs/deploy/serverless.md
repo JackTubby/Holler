@@ -34,18 +34,14 @@ DASHBOARD_PASSWORD=…
 
 ## 3. Deploy the handler
 
-Platforms differ in how they pick up a handler, so check your platform's current documentation for Hono or for Web-standard Fetch handlers. As an example, on Vercel a catch-all function at the repo root can wrap the app with Hono's Vercel adapter:
+Platforms differ in how they pick up a handler, so check your platform's current documentation for Hono or for Web-standard Fetch handlers. Most can run the Node bundle (`apps/server/dist/serverless.mjs`) directly.
 
-```ts
-// api/[[...route]].ts
-import { handle } from "hono/vercel";
-import app from "../apps/server/src/serverless";
+**Vercel** is set up in the repo already:
 
-export const GET = handle(app);
-export const POST = handle(app);
-```
+- [`api/index.mjs`](../../api/index.mjs) re-exports the Node bundle as a single function.
+- [`vercel.json`](../../vercel.json) installs with Bun, builds the bundle, and rewrites every path to that function. It also publishes a `robots.txt` that keeps search engines off the dashboard, and it pins the function to `fra1` (Frankfurt). Change `regions` to the one nearest your database: every request makes several queries, so distance adds up.
 
-(`hono` must be installed where that file can import it, e.g. `bun add hono` at the repo root.)
+Import the repo into Vercel, add the settings above as environment variables, and deploy. Then set `HOLLER_BASE_URL` to the deployment's URL and redeploy.
 
 ## 4. Register the Telegram webhook
 
